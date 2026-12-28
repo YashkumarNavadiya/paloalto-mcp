@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.YashkumarNavadiya/paloalto-mcp",
   "title": "Palo Alto PAN-OS MCP",
-  "description": "Token-efficient MCP server for Palo Alto PAN-OS system info, security rules, and threat/traffic logs.",
+  "description": "Token-efficient MCP server for Palo Alto PAN-OS rules, system info, and logs.",
   "repository": {
     "url": "https://github.com/YashkumarNavadiya/paloalto-mcp",
     "source": "github"
