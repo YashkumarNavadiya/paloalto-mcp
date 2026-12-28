@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paloalto-mcp"
+version = "0.1.0"
+description = "Token-efficient, zero-dependency Model Context Protocol (MCP) server for Palo Alto Networks PAN-OS firewall API"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Yashkumar Navadiya"}]
+keywords = ["paloalto", "panos", "firewall", "mcp", "security", "networking"]
+dependencies = []
+
+[project.scripts]
+paloalto-mcp = "paloalto_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
