@@ -25,12 +25,32 @@ TOOLS: list[dict[str, Any]] = [
     _tool("panos_status", "Check PAN-OS firewall system info and software version", {}),
     _tool(
         "panos_ops",
-        "PAN-OS operations: op_cmd, list_security_rules, query_logs, commit_status",
+        "PAN-OS rules, objects, interfaces, VPN, logs & commit: op_cmd, list_security_rules, list_nat_rules, list_addresses, list_services, list_interfaces, list_vpn_tunnels, query_logs, commit_status, commit",
         {
-            "action": {"type": "string", "enum": ["op_cmd", "list_security_rules", "query_logs", "commit_status"]},
+            "action": {
+                "type": "string",
+                "enum": [
+                    "op_cmd",
+                    "list_security_rules",
+                    "list_nat_rules",
+                    "list_addresses",
+                    "list_services",
+                    "list_interfaces",
+                    "list_vpn_tunnels",
+                    "query_logs",
+                    "commit_status",
+                    "commit",
+                ],
+            },
             "params": {"type": "object", "default": {}},
         },
         ["action"],
+    ),
+    _tool(
+        "panos_batch",
+        "Execute multiple panos_ops steps in one MCP call",
+        {"steps": {"type": "array", "items": {"type": "object"}}},
+        ["steps"],
     ),
 ]
 
@@ -72,12 +92,22 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
     if name == "panos_ops":
         act = args["action"]
         p = args.get("params", {})
+        vsys = str(p.get("vsys", "vsys1"))
+        base_vsys = f"/config/devices/entry[@name='localhost.localdomain']/vsys/entry[@name='{vsys}']"
         if act == "op_cmd":
             return _panos_xml({"type": "op", "cmd": str(p["cmd"])})
         if act == "list_security_rules":
-            vsys = str(p.get("vsys", "vsys1"))
-            xpath = f"/config/devices/entry[@name='localhost.localdomain']/vsys/entry[@name='{vsys}']/rulebase/security/rules"
-            return _panos_xml({"type": "config", "action": "get", "xpath": xpath})
+            return _panos_xml({"type": "config", "action": "get", "xpath": f"{base_vsys}/rulebase/security/rules"})
+        if act == "list_nat_rules":
+            return _panos_xml({"type": "config", "action": "get", "xpath": f"{base_vsys}/rulebase/nat/rules"})
+        if act == "list_addresses":
+            return _panos_xml({"type": "config", "action": "get", "xpath": f"{base_vsys}/address"})
+        if act == "list_services":
+            return _panos_xml({"type": "config", "action": "get", "xpath": f"{base_vsys}/service"})
+        if act == "list_interfaces":
+            return _panos_xml({"type": "op", "cmd": "<show><interface>all</interface></show>"})
+        if act == "list_vpn_tunnels":
+            return _panos_xml({"type": "op", "cmd": "<show><vpn><flow></flow></vpn></show>"})
         if act == "query_logs":
             log_type = str(p.get("log_type", "traffic"))
             nlogs = min(int(p.get("count", 25)), 200)
@@ -87,7 +117,19 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
             return _panos_xml(q)
         if act == "commit_status":
             return _panos_xml({"type": "op", "cmd": "<show><jobs><all></all></jobs></show>"})
+        if act == "commit":
+            if not p.get("confirm"):
+                raise ValueError("commit requires params.confirm=true")
+            return _panos_xml({"type": "commit", "cmd": "<commit></commit>"})
         raise ValueError(f"Unknown PAN-OS action: {act}")
+    if name == "panos_batch":
+        results = []
+        for idx, step in enumerate(args.get("steps", [])):
+            tname = step.get("tool", "")
+            if tname == "panos_batch":
+                raise ValueError("Nested panos_batch not allowed")
+            results.append({"step": idx, "tool": tname, "result": _dispatch_tool(tname, step.get("args", {}))})
+        return {"completed": len(results), "results": results}
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -97,7 +139,7 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
     if method == "notifications/initialized":
         return None
     if method == "initialize":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}, "prompts": {}, "resources": {}}, "serverInfo": {"name": "paloalto-mcp", "version": "0.1.0"}}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}, "prompts": {}, "resources": {}}, "serverInfo": {"name": "paloalto-mcp", "version": "0.2.0"}}}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
     if method == "prompts/list":
