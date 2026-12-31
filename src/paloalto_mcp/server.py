@@ -14,44 +14,64 @@ from typing import Any
 logger = logging.getLogger("paloalto_mcp")
 
 
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
-    schema: dict[str, Any] = {"type": "object", "properties": properties}
-    if required:
-        schema["required"] = required
-    return {"name": name, "description": description, "inputSchema": schema}
-
-
 TOOLS: list[dict[str, Any]] = [
-    _tool("panos_status", "Check PAN-OS firewall system info and software version", {}),
-    _tool(
-        "panos_ops",
-        "PAN-OS rules, objects, interfaces, VPN, logs & commit: op_cmd, list_security_rules, list_nat_rules, list_addresses, list_services, list_interfaces, list_vpn_tunnels, query_logs, commit_status, commit",
-        {
-            "action": {
-                "type": "string",
-                "enum": [
-                    "op_cmd",
-                    "list_security_rules",
-                    "list_nat_rules",
-                    "list_addresses",
-                    "list_services",
-                    "list_interfaces",
-                    "list_vpn_tunnels",
-                    "query_logs",
-                    "commit_status",
-                    "commit",
-                ],
+    {
+        "name": "panos_status",
+        "description": "Check PAN-OS firewall system info and software version",
+        "inputSchema": {
+            "type": "object",
+            "properties": {}
+        }
+    },
+    {
+        "name": "panos_ops",
+        "description": "PAN-OS rules, objects, interfaces, VPN, logs & commit: op_cmd, list_security_rules, list_nat_rules, list_addresses, list_services, list_interfaces, list_vpn_tunnels, query_logs, commit_status, commit",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "op_cmd",
+                        "list_security_rules",
+                        "list_nat_rules",
+                        "list_addresses",
+                        "list_services",
+                        "list_interfaces",
+                        "list_vpn_tunnels",
+                        "query_logs",
+                        "commit_status",
+                        "commit"
+                    ]
+                },
+                "params": {
+                    "type": "object",
+                    "default": {}
+                }
             },
-            "params": {"type": "object", "default": {}},
-        },
-        ["action"],
-    ),
-    _tool(
-        "panos_batch",
-        "Execute multiple panos_ops steps in one MCP call",
-        {"steps": {"type": "array", "items": {"type": "object"}}},
-        ["steps"],
-    ),
+            "required": [
+                "action"
+            ]
+        }
+    },
+    {
+        "name": "panos_batch",
+        "description": "Execute multiple panos_ops steps in one MCP call",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                }
+            },
+            "required": [
+                "steps"
+            ]
+        }
+    }
 ]
 
 

@@ -15,7 +15,27 @@
       "version": "0.2.0",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "PANOS_API_KEY",
+          "description": "Configuration value for PANOS_API_KEY",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "PANOS_URL",
+          "description": "Configuration value for PANOS_URL",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "PANOS_VERIFY_SSL",
+          "description": "Configuration value for PANOS_VERIFY_SSL",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
     }
   ]
 }
