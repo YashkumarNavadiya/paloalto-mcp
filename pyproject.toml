@@ -16,5 +16,10 @@ dependencies = []
 [project.scripts]
 paloalto-mcp = "paloalto_mcp.server:main"
 
+[project.urls]
+Homepage = "https://mcprush.com/yashkumarnavadiya/palo-alto-pan-os-mcp"
+Repository = "https://github.com/YashkumarNavadiya/paloalto-mcp"
+Issues = "https://github.com/YashkumarNavadiya/paloalto-mcp/issues"
+
 [tool.setuptools.packages.find]
 where = ["src"]
