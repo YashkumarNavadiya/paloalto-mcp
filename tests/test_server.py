@@ -5,7 +5,7 @@ from paloalto_mcp.server import TOOLS, handle_rpc_request
 
 
 def test_panos_mocked():
-    assert len(TOOLS) == 3
+    assert len(TOOLS) == 4
     os.environ["PANOS_URL"] = "https://fw.example.com"
     os.environ["PANOS_API_KEY"] = "key"
     mock_resp = MagicMock()

@@ -9,7 +9,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any
+
+from paloalto_mcp.oauth_pkce import TokenStore, is_token_expired, login_with_pkce, refresh_access_token
 
 logger = logging.getLogger("paloalto_mcp")
 
@@ -71,8 +74,38 @@ TOOLS: list[dict[str, Any]] = [
                 "steps"
             ]
         }
+    },
+    {
+        "name": "panos_oauth",
+        "description": "Manage optional OAuth 2.1 + PKCE SSO authentication for paloalto-mcp (status, login, logout)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "status",
+                        "login",
+                        "logout"
+                    ],
+                    "description": "OAuth action to perform"
+                },
+                "scope": {
+                    "type": "string",
+                    "description": "Optional OAuth scopes (defaults to openid profile email)"
+                }
+            },
+            "required": [
+                "action"
+            ]
+        }
     }
 ]
+
+def _oauth_token_store() -> TokenStore:
+    custom = os.environ.get("PANOS_OAUTH_TOKEN_FILE", "").strip()
+    path = Path(custom).expanduser() if custom else Path.home() / ".config" / "paloalto-mcp" / "oauth_token.json"
+    return TokenStore(path)
 
 
 def _get_config() -> tuple[str, str, ssl.SSLContext]:
@@ -142,6 +175,31 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
                 raise ValueError("commit requires params.confirm=true")
             return _panos_xml({"type": "commit", "cmd": "<commit></commit>"})
         raise ValueError(f"Unknown PAN-OS action: {act}")
+    if name == "panos_oauth":
+        act = args["action"]
+        store = _oauth_token_store()
+        if act == "status":
+            tok = store.load()
+            return {
+                "has_cached_token": bool(tok and tok.get("access_token")),
+                "expired": is_token_expired(tok) if tok else True,
+                "oauth_configured": bool(os.environ.get("PANOS_OAUTH_CLIENT_ID") and os.environ.get("PANOS_OAUTH_AUTH_URL") and os.environ.get("PANOS_OAUTH_TOKEN_URL")),
+                "token_file": str(store.path),
+            }
+        if act == "logout":
+            store.clear()
+            return {"logged_out": True}
+        if act == "login":
+            cid = os.environ.get("PANOS_OAUTH_CLIENT_ID", "").strip()
+            aurl = os.environ.get("PANOS_OAUTH_AUTH_URL", "").strip()
+            turl = os.environ.get("PANOS_OAUTH_TOKEN_URL", "").strip()
+            if not (cid and aurl and turl):
+                raise RuntimeError("Set PANOS_OAUTH_CLIENT_ID, PANOS_OAUTH_AUTH_URL, and PANOS_OAUTH_TOKEN_URL")
+            scope = str(args.get("scope") or os.environ.get("PANOS_OAUTH_SCOPE") or "openid profile email")
+            tok = login_with_pkce(auth_url=aurl, token_url=turl, client_id=cid, scope=scope, store=store)
+            return {"logged_in": True, "has_refresh_token": bool(tok.get("refresh_token")), "expires_in": tok.get("expires_in")}
+        raise ValueError(f"Unknown oauth action: {act}")
+
     if name == "panos_batch":
         results = []
         for idx, step in enumerate(args.get("steps", [])):
